@@ -7,8 +7,8 @@ license: "AGPL-3.0-only"
 homepage: "https://github.com/logseq/mldoc"
 bug-reports: "https://github.com/logseq/mldoc/issues"
 depends: [
+  "dune" {>= "3.5"}
   "ocaml" {= "5.5.2"}
-  "dune" {>= "3.5" & = "3.24.2"}
   "mldoc" {= version}
   "core"
   "core_bench"

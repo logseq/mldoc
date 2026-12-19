@@ -12,7 +12,6 @@
  (description "Another Org-mode and Markdown parser implemented using OCaml and Angstrom.")
  (depends
   (ocaml (= 5.5.2))
-  (dune (= 3.24.2))
   (angstrom (= dev))
   bigstringaf
   ppx_deriving_yojson
@@ -28,7 +27,6 @@
  (synopsis "Native command-line converter for Mldoc")
  (depends
   (ocaml (= 5.5.2))
-  (dune (= 3.24.2))
   (mldoc (= :version))
   (cmdliner (>= 1.1.0))
   lwt))
@@ -38,10 +36,8 @@
  (synopsis "JavaScript export of Mldoc")
  (depends
   (ocaml (= 5.5.2))
-  (dune (= 3.24.2))
   (mldoc (= :version))
   (js_of_ocaml (= 6.5.0))
-  (js_of_ocaml-compiler (= 6.5.0))
   (js_of_ocaml-ppx (and :build (= 6.5.0)))))
 
 (package
@@ -49,7 +45,6 @@
  (synopsis "Benchmark and timing tools for Mldoc")
  (depends
   (ocaml (= 5.5.2))
-  (dune (= 3.24.2))
   (mldoc (= :version))
   core
   core_bench

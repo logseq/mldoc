@@ -6,7 +6,7 @@
    - [[https://logseq.com][Logseq]], a local-first notes app (In development)
 
 ** Build
-   Requires OCaml 5.5.2, opam 2.6.1, and Dune 3.24.2; exact package versions are declared in dune-project.
+   Requires OCaml 5.5.2, opam 2.6.1, and Dune 3.24.2; dependency versions are declared in dune-project.
    The OCaml library remains named =mldoc=, with the same public modules and
    parsing/export interfaces. Tools are installed through separate opam packages:
 
