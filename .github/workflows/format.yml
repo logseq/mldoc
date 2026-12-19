@@ -23,10 +23,10 @@ jobs:
           path: |
             ~/.opam
             _opam
-          key: opam-${{ runner.os }}-ocaml-5.5.x-format-${{ hashFiles('.ocamlformat') }}
+          key: opam-${{ runner.os }}-ocaml-5.5.2-format-${{ hashFiles('.ocamlformat') }}
           restore-keys: |
-            opam-${{ runner.os }}-ocaml-5.5.x-format-
-            opam-${{ runner.os }}-ocaml-5.5.x-
+            opam-${{ runner.os }}-ocaml-5.5.2-format-
+            opam-${{ runner.os }}-ocaml-5.5.2-
 
       - name: Check restored opam environment
         id: opam-env
@@ -53,15 +53,15 @@ jobs:
         if: steps.opam-env.outputs.restored != 'true'
         uses: ocaml/setup-ocaml@v3
         with:
-          ocaml-compiler: "5.5.x"
+          ocaml-compiler: "5.5.2"
           opam-disable-sandboxing: true
 
       - name: Install formatter
         if: steps.opam-cache.outputs.cache-hit != 'true'
         run: |
-          opam install ocamlformat.0.29.0 dune -y || {
+          opam install ocamlformat.0.29.0 dune.3.24.2 -y || {
             opam update -y
-            opam install ocamlformat.0.29.0 dune -y
+            opam install ocamlformat.0.29.0 dune.3.24.2 -y
           }
           opam --version > "$HOME/.opam/.ci-opam-version"
           opam clean --download-cache --logs --switch-cleanup
