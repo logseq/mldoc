@@ -68,6 +68,7 @@ jobs:
       - name: Install dependencies
         if: steps.opam-cache.outputs.cache-hit != 'true'
         run: |
+          opam pin add --no-action --yes dune 3.24.2
           grep -hoE '\["[A-Za-z0-9_.-]+" +"git\+[^"]+"\]' ./mldoc.opam \
             | sed 's/\["//; s/"\]$//; s/" "/ /' \
             | sort -u \
