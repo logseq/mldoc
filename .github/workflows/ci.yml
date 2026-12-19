@@ -121,7 +121,7 @@ jobs:
           test "$(opam exec -- dune --version)" = "3.24.2"
           if [ "${{ matrix.package }}" = "mldoc-js" ]; then
             test "$(opam exec -- js_of_ocaml --version)" = "6.5.0"
-            packages="$(opam list --installed --short --columns=name,version | awk '{print $1 "=" $2}')"
+            packages="$(opam list --color=never --installed --short --columns=name,version | awk '{print $1 "=" $2}')"
             for package in \
               "js_of_ocaml=6.5.0" \
               "js_of_ocaml-compiler=6.5.0" \
