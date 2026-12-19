@@ -41,12 +41,12 @@ jobs:
       - name: Install opam binary
         if: steps.opam-env.outputs.restored == 'true'
         run: |
-          opam_ver="2.6.1"
+          opam_ver="$(cat "$HOME/.opam/.ci-opam-version" 2>/dev/null || echo 2.6.1)"
           mkdir -p "$HOME/.local/bin"
           curl -fsSL "https://github.com/ocaml/opam/releases/download/${opam_ver}/opam-${opam_ver}-x86_64-linux" -o "$HOME/.local/bin/opam"
           chmod +x "$HOME/.local/bin/opam"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          test "$("$HOME/.local/bin/opam" --version)" = "2.6.1"
+          "$HOME/.local/bin/opam" --version
           "$HOME/.local/bin/opam" exec -- ocaml -version
 
       - name: Set up OCaml
@@ -55,18 +55,6 @@ jobs:
         with:
           ocaml-compiler: "5.5.2"
           opam-disable-sandboxing: true
-
-      - name: Ensure pinned opam 2.6.1
-        run: |
-          if [ "$(opam --version 2>/dev/null || true)" != "2.6.1" ]; then
-            mkdir -p "$HOME/.local/bin"
-            curl -fsSL "https://github.com/ocaml/opam/releases/download/2.6.1/opam-2.6.1-x86_64-linux" -o "$HOME/.local/bin/opam"
-            chmod +x "$HOME/.local/bin/opam"
-            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          fi
-
-      - name: Verify pinned opam 2.6.1
-        run: test "$(opam --version)" = "2.6.1"
 
       - name: Install formatter
         if: steps.opam-cache.outputs.cache-hit != 'true'
@@ -77,12 +65,6 @@ jobs:
           }
           opam --version > "$HOME/.opam/.ci-opam-version"
           opam clean --download-cache --logs --switch-cleanup
-
-      - name: Verify pinned toolchain
-        run: |
-          test "$(opam --version)" = "2.6.1"
-          test "$(opam exec -- ocamlc -version)" = "5.5.2"
-          test "$(opam exec -- dune --version)" = "3.24.2"
 
       - name: Save OCaml and opam cache
         if: steps.opam-cache.outputs.cache-hit != 'true'

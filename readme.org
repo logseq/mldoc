@@ -6,6 +6,7 @@
    - [[https://logseq.com][Logseq]], a local-first notes app (In development)
 
 ** Build
+   Requires OCaml 5.5.2, opam 2.6.1, and Dune 3.24.2; exact package versions are declared in dune-project.
    The OCaml library remains named =mldoc=, with the same public modules and
    parsing/export interfaces. Tools are installed through separate opam packages:
 
@@ -20,45 +21,6 @@
    Core keeps the Angstrom lookahead/continuation fork and Xmlm attribute-newline
    fork, both pinned to commits. Only the benchmark package is unavailable on
    Windows because it depends on Jane Street's native benchmark tools.
-
-** Toolchain
-   The maintained repository toolchain is fixed to:
-
-   - OCaml 5.5.2 (`ocaml-base-compiler.5.5.2`)
-   - opam CLI 2.6.1
-   - Dune 3.24.2
-   - js_of_ocaml 6.5.0, js_of_ocaml-compiler 6.5.0 and js_of_ocaml-ppx 6.5.0 for the `mldoc-js` JS target
-
-   Melange 7.0.1-55 is not used by this native/JS project and is not required.
-   The package manifests keep their consumer compatibility floors; actual
-   build tools are pinned explicitly before dependency solving in CI and in
-   the commands below. Do not upgrade any tool independently. Any toolchain
-   change requires explicit coordinated approval, updating CI, documentation,
-   and any affected manifests together, refreshing CI/Dune cache keys, and
-   rerunning the build and tests.
-
-   Install the pinned tools and verify them before building:
-
-   #+begin_src sh
-     test "$(opam --version)" = "2.6.1"
-     opam switch create . ocaml-base-compiler.5.5.2 -y
-
-     # Native library and tests
-     opam install dune.3.24.2 -y
-     opam install --working-dir --deps-only -t ./mldoc.opam -y
-     opam exec -- ocamlc -version # 5.5.2
-     opam exec -- dune --version  # 3.24.2
-     opam list --color=never --installed --short --columns=name,version | grep -E '^dune '
-     opam exec -- dune build -p mldoc @install
-     opam exec -- dune runtest -p mldoc
-
-     # JS target: explicitly pin js_of_ocaml, compiler and PPX before solving
-     opam install dune.3.24.2 js_of_ocaml.6.5.0 js_of_ocaml-compiler.6.5.0 js_of_ocaml-ppx.6.5.0 -y
-     opam install --working-dir --deps-only ./mldoc.opam ./mldoc-js.opam -y
-     opam exec -- js_of_ocaml --version # 6.5.0
-     opam list --color=never --installed --short --columns=name,version | grep -E '^(js_of_ocaml|js_of_ocaml-compiler|js_of_ocaml-ppx) '
-     opam exec -- dune build -p mldoc,mldoc-js @install @JS
-   #+end_src
 
    #+begin_src sh
      # default: build only the library

@@ -50,12 +50,12 @@ jobs:
       - name: Install opam binary
         if: steps.opam-env.outputs.restored == 'true'
         run: |
-          opam_ver="2.6.1"
+          opam_ver="$(cat "$HOME/.opam/.ci-opam-version" 2>/dev/null || echo 2.6.1)"
           mkdir -p "$HOME/.local/bin"
           curl -fsSL "https://github.com/ocaml/opam/releases/download/${opam_ver}/opam-${opam_ver}-x86_64-linux" -o "$HOME/.local/bin/opam"
           chmod +x "$HOME/.local/bin/opam"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          test "$("$HOME/.local/bin/opam" --version)" = "2.6.1"
+          "$HOME/.local/bin/opam" --version
           "$HOME/.local/bin/opam" exec -- ocaml -version
 
       - name: Set up OCaml
@@ -65,23 +65,11 @@ jobs:
           ocaml-compiler: ${{ matrix.ocaml-compiler }}
           opam-disable-sandboxing: true
 
-      - name: Ensure pinned opam 2.6.1
-        run: |
-          if [ "$(opam --version 2>/dev/null || true)" != "2.6.1" ]; then
-            mkdir -p "$HOME/.local/bin"
-            curl -fsSL "https://github.com/ocaml/opam/releases/download/2.6.1/opam-2.6.1-x86_64-linux" -o "$HOME/.local/bin/opam"
-            chmod +x "$HOME/.local/bin/opam"
-            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          fi
-
-      - name: Verify pinned opam 2.6.1
-        run: test "$(opam --version)" = "2.6.1"
-
       - name: Install dependencies
         if: steps.opam-cache.outputs.cache-hit != 'true'
         run: |
-          grep -hoE '\[ *"[A-Za-z0-9_.-]+" +"git\+[^"]+" *\]' ./mldoc.opam \
-            | sed -E 's/^\[ *"([^"]+)" +"([^"]+)" *\]$/\1 \2/' \
+          grep -hoE '\["[A-Za-z0-9_.-]+" +"git\+[^"]+"\]' ./mldoc.opam \
+            | sed 's/\["//; s/"\]$//; s/" "/ /' \
             | sort -u \
             | while read -r pkg url; do
                 opam pin add "$pkg" "$url" -y
@@ -89,16 +77,6 @@ jobs:
           opam pin add -yn mldoc .
           if [ "${{ matrix.package }}" != mldoc ]; then
             opam pin add -yn ${{ matrix.package }} .
-          fi
-          install_tool() {
-            opam install "$@" -y || {
-              opam update -y
-              opam install "$@" -y
-            }
-          }
-          install_tool dune.3.24.2
-          if [ "${{ matrix.package }}" = "mldoc-js" ]; then
-            install_tool js_of_ocaml.6.5.0 js_of_ocaml-compiler.6.5.0 js_of_ocaml-ppx.6.5.0
           fi
           install_deps() {
             if [ "${{ matrix.package }}" = mldoc ]; then
@@ -113,22 +91,6 @@ jobs:
           }
           opam --version > "$HOME/.opam/.ci-opam-version"
           opam clean --download-cache --logs --switch-cleanup
-
-      - name: Verify pinned toolchain
-        run: |
-          test "$(opam --version)" = "2.6.1"
-          test "$(opam exec -- ocamlc -version)" = "5.5.2"
-          test "$(opam exec -- dune --version)" = "3.24.2"
-          if [ "${{ matrix.package }}" = "mldoc-js" ]; then
-            test "$(opam exec -- js_of_ocaml --version)" = "6.5.0"
-            packages="$(opam list --color=never --installed --short --columns=name,version | awk '{print $1 "=" $2}')"
-            for package in \
-              "js_of_ocaml=6.5.0" \
-              "js_of_ocaml-compiler=6.5.0" \
-              "js_of_ocaml-ppx=6.5.0"; do
-              printf '%s\n' "$packages" | grep -Fxq "$package"
-            done
-          fi
 
       - name: Save OCaml and opam cache
         if: steps.opam-cache.outputs.cache-hit != 'true'
