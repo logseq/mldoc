@@ -21,6 +21,35 @@
    fork, both pinned to commits. Only the benchmark package is unavailable on
    Windows because it depends on Jane Street's native benchmark tools.
 
+** Toolchain
+   The maintained repository toolchain is fixed to:
+
+   - OCaml 5.5.2 (`ocaml-base-compiler.5.5.2`)
+   - opam CLI 2.6.1
+   - Dune 3.24.2
+   - js_of_ocaml 6.5.0, js_of_ocaml-compiler 6.5.0 and js_of_ocaml-ppx 6.5.0 for the `mldoc-js` JS target
+
+   Melange 7.0.1-55 is not used by this native/JS project and is not required.
+   Do not upgrade any tool independently. Any
+   toolchain change requires explicit coordinated approval, updating the
+   package manifests, CI, and documentation together, refreshing CI/Dune cache
+   keys, and rerunning the build and tests.
+
+   Install the pinned tools and verify them before building:
+
+   #+begin_src sh
+     test "$(opam --version)" = "2.6.1"
+     opam switch create . ocaml-base-compiler.5.5.2 -y
+     opam install --working-dir --deps-only ./mldoc.opam ./mldoc-js.opam -y
+     opam exec -- ocamlc -version       # 5.5.2
+     opam exec -- dune --version        # 3.24.2
+     opam exec -- js_of_ocaml --version # 6.5.0 for mldoc-js
+     opam list --installed --short --columns=name,version | grep -E '^(dune|js_of_ocaml|js_of_ocaml-compiler|js_of_ocaml-ppx) '
+     opam exec -- dune build -p mldoc @install
+     opam exec -- dune runtest -p mldoc
+     opam exec -- dune build -p mldoc,mldoc-js @install @JS
+   #+end_src
+
    #+begin_src sh
      # default: build only the library
      make

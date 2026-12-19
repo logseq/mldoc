@@ -7,7 +7,7 @@ homepage: "https://github.com/logseq/mldoc"
 bug-reports: "https://github.com/logseq/mldoc/issues"
 available: os != "win32"
 depends: [
-  "dune" {>= "3.5"}
+  "dune" {= "3.24.2"}
   "ocaml" {>= "4.14.0"}
   "mldoc" {= version}
   "core"
