@@ -9,7 +9,7 @@ license: "AGPL-3.0-only"
 homepage: "https://github.com/logseq/mldoc"
 bug-reports: "https://github.com/logseq/mldoc/issues"
 depends: [
-  "dune" {= "3.24.2"}
+  "dune" {>= "3.5"}
   "ocaml" {>= "4.14.0"}
   "angstrom" {= "dev"}
   "bigstringaf"

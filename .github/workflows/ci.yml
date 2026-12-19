@@ -90,10 +90,16 @@ jobs:
           if [ "${{ matrix.package }}" != mldoc ]; then
             opam pin add -yn ${{ matrix.package }} .
           fi
-          opam install dune.3.24.2 -y || {
-            opam update -y
-            opam install dune.3.24.2 -y
+          install_tool() {
+            opam install "$@" -y || {
+              opam update -y
+              opam install "$@" -y
+            }
           }
+          install_tool dune.3.24.2
+          if [ "${{ matrix.package }}" = "mldoc-js" ]; then
+            install_tool js_of_ocaml.6.5.0 js_of_ocaml-compiler.6.5.0 js_of_ocaml-ppx.6.5.0
+          fi
           install_deps() {
             if [ "${{ matrix.package }}" = mldoc ]; then
               opam install ./mldoc.opam --deps-only --with-doc --with-test -y
