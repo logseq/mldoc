@@ -292,14 +292,18 @@ let concat_plains (l : t_with_pos list) =
   let flush acc parts_rev =
     match parts_rev with
     | [] -> acc
-    | [ part, pos ] -> (Plain part, pos) :: acc
+    | [ item ] -> item :: acc
     | _ ->
       let parts = List.rev parts_rev in
+      let plain_part = function
+        | Plain part, _ -> part
+        | _ -> invalid_arg "concat_plains internal non-plain item"
+      in
       let length =
-        List.fold_left (fun n (part, _) -> n + String.length part) 0 parts
+        List.fold_left (fun n item -> n + String.length (plain_part item)) 0 parts
       in
       let buffer = Buffer.create length in
-      List.iter (fun (part, _) -> Buffer.add_string buffer part) parts;
+      List.iter (fun item -> Buffer.add_string buffer (plain_part item)) parts;
       let first_pos = snd (List.hd parts) in
       let last_pos = snd (List.hd (List.rev parts)) in
       let pos =
@@ -313,7 +317,7 @@ let concat_plains (l : t_with_pos list) =
   in
   let rec loop acc parts_rev rest =
     match rest with
-    | (Plain part, pos) :: tail -> loop acc ((part, pos) :: parts_rev) tail
+    | (Plain _, _) as item :: tail -> loop acc (item :: parts_rev) tail
     | item :: tail ->
       let acc = flush acc parts_rev in
       loop (item :: acc) [] tail

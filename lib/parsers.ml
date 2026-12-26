@@ -61,83 +61,75 @@ let chainl1 e op =
   let rec go acc = lift2 (fun f x -> f acc x) op e >>= go <|> return acc in
   e >>= fun init -> go init
 
-let end_string s ?(ci = false) f =
+let ascii_lowercase_char c =
+  if c >= 'A' && c <= 'Z' then Char.chr (Char.code c + 32) else c
+
+(* Keep only the terminator-sized rolling suffix while scanning. Short
+   terminators fit in one immediate integer scan state; longer terminators
+   keep the upstream predicate scan. Both paths still delegate the exact-case
+   final byte check to the following [string] parser. *)
+let end_string_scanned require_one s ci =
   let open String in
-  let last_s = sub s (length s - 1) 1 in
-  let prev = ref None in
-  let string_equal x y =
-    if ci then
-      lowercase_ascii x = lowercase_ascii y
-    else
-      x = y
-  in
-  take_while1 (fun c ->
+  let n = length s in
+  let take = if require_one then take_while1 else take_while in
+  if n <= 7 && n * 8 + 3 < Sys.int_size then begin
+    let data_bits = n * 8 in
+    let mask = (1 lsl data_bits) - 1 in
+    let terminator =
+      let rec loop i acc =
+        if i = n then acc
+        else
+          let c = s.[i] in
+          let c = if ci then ascii_lowercase_char c else c in
+          loop (i + 1) ((acc lsl 8) lor Char.code c)
+      in
+      loop 0 0
+    in
+    let step state c =
+      let count = state lsr data_bits in
+      let window = state land mask in
+      let c = if ci then ascii_lowercase_char c else c in
+      let window = ((window lsl 8) land mask) lor Char.code c in
+      let count = if count < n then count + 1 else count in
+      let state = (count lsl data_bits) lor window in
+      if count = n && window = terminator then None else Some state
+    in
+    let scanned = if require_one then scan1 0 step else scan 0 step in
+    scanned >>| fst
+  end else begin
+    let prev = ref None in
+    let string_equal x y =
+      if ci then lowercase_ascii x = lowercase_ascii y else x = y
+    in
+    take (fun c ->
       let p =
         match !prev with
         | None -> make 1 c
         | Some s' ->
           let s' = s' ^ make 1 c in
-          if length s' > length s then
-            sub s' 1 (length s)
-          else
-            s'
+          if length s' > n then sub s' 1 n else s'
       in
       prev := Some p;
-      if string_equal p s then
-        false
-      else
-        true)
+      not (string_equal p s))
+  end
+
+let end_string s ?(ci = false) f =
+  let open String in
+  let last_s = sub s (length s - 1) 1 in
+  end_string_scanned true s ci
   <* string last_s
   >>= fun s' ->
-  let p = !prev in
-  prev := None;
-  match p with
-  | None -> fail "end string"
-  | Some x ->
-    if string_equal x s then
-      let s' = sub s' 0 (length s' - length s + 1) in
-      return @@ f s'
-    else
-      fail "end_string"
+  let s' = sub s' 0 (length s' - length s + 1) in
+  return @@ f s'
 
 let end_string_2 s ?(ci = false) f =
   let open String in
   let last_s = sub s (length s - 1) 1 in
-  let prev = ref None in
-  let string_equal x y =
-    if ci then
-      lowercase_ascii x = lowercase_ascii y
-    else
-      x = y
-  in
-  take_while (fun c ->
-      let p =
-        match !prev with
-        | None -> make 1 c
-        | Some s' ->
-          let s' = s' ^ make 1 c in
-          if length s' > length s then
-            sub s' 1 (length s)
-          else
-            s'
-      in
-      prev := Some p;
-      if string_equal p s then
-        false
-      else
-        true)
+  end_string_scanned false s ci
   <* string last_s
   >>= fun s' ->
-  let p = !prev in
-  prev := None;
-  match p with
-  | None -> fail "end string"
-  | Some x ->
-    if string_equal x s then
-      let s' = sub s' 0 (length s' - length s + 1) in
-      f s'
-    else
-      fail "end_string"
+  let s' = sub s' 0 (length s' - length s + 1) in
+  f s'
 
 let between_string_strict begin' end' ?(ci = false) f =
   string begin' *> end_string end' ~ci f
