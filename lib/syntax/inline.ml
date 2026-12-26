@@ -267,25 +267,59 @@ let plain ?state config =
           fail "plain" )
 
 let concat_plains_without_pos (l : t list) =
-  List.fold_left
-    (fun r e ->
-      match (r, e) with
-      | Plain h :: t, Plain e -> Plain (h ^ e) :: t
-      | _ -> e :: r)
-    [] l
-  |> List.rev
+  let flush acc parts_rev =
+    match parts_rev with
+    | [] -> acc
+    | [ part ] -> Plain part :: acc
+    | _ ->
+      let parts = List.rev parts_rev in
+      let length = List.fold_left (fun n part -> n + String.length part) 0 parts in
+      let buffer = Buffer.create length in
+      List.iter (Buffer.add_string buffer) parts;
+      Plain (Buffer.contents buffer) :: acc
+  in
+  let rec loop acc parts_rev rest =
+    match rest with
+    | Plain part :: tail -> loop acc (part :: parts_rev) tail
+    | item :: tail ->
+      let acc = flush acc parts_rev in
+      loop (item :: acc) [] tail
+    | [] -> flush acc parts_rev
+  in
+  loop [] [] l |> List.rev
 
 let concat_plains (l : t_with_pos list) =
-  List.fold_left
-    (fun r (e, pos) ->
-      match (r, e, pos) with
-      | (Plain h, None) :: t, Plain e, _ -> (Plain (h ^ e), None) :: t
-      | (Plain h, _) :: t, Plain e, None -> (Plain (h ^ e), None) :: t
-      | (Plain h, Some { start_pos; _ }) :: t, Plain e, Some { end_pos; _ } ->
-        (Plain (h ^ e), Some { start_pos; end_pos }) :: t
-      | _ -> (e, pos) :: r)
-    [] l
-  |> List.rev
+  let flush acc parts_rev =
+    match parts_rev with
+    | [] -> acc
+    | [ part, pos ] -> (Plain part, pos) :: acc
+    | _ ->
+      let parts = List.rev parts_rev in
+      let length =
+        List.fold_left (fun n (part, _) -> n + String.length part) 0 parts
+      in
+      let buffer = Buffer.create length in
+      List.iter (fun (part, _) -> Buffer.add_string buffer part) parts;
+      let first_pos = snd (List.hd parts) in
+      let last_pos = snd (List.hd (List.rev parts)) in
+      let pos =
+        match first_pos, last_pos with
+        | Some { start_pos; _ }, Some { end_pos; _ }
+          when List.for_all (fun (_, pos) -> Option.is_some pos) parts ->
+          Some { start_pos; end_pos }
+        | _ -> None
+      in
+      (Plain (Buffer.contents buffer), pos) :: acc
+  in
+  let rec loop acc parts_rev rest =
+    match rest with
+    | (Plain part, pos) :: tail -> loop acc ((part, pos) :: parts_rev) tail
+    | item :: tail ->
+      let acc = flush acc parts_rev in
+      loop (item :: acc) [] tail
+    | [] -> flush acc parts_rev
+  in
+  loop [] [] l |> List.rev
 
 let underline_emphasis_delims =
   [ '!'
