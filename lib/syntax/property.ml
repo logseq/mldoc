@@ -31,6 +31,8 @@ let property_references config s =
       else
         match s.[i] with
         | '#'
+        | ':'
+        | '<'
         | '['
         | '(' ->
           true
@@ -41,7 +43,8 @@ let property_references config s =
   let end_quoted =
     match last_char s with
     | Some '"' -> true
-    | _ -> false in
+    | _ -> false
+  in
   if (not may_have_reference) || (s.[0] == '"' && end_quoted) then
     []
   else

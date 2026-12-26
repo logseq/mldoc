@@ -792,4 +792,20 @@ let block =
         ] )
   ]
 
-let () = Alcotest.run "mldoc" @@ List.concat [ inline; block ]
+let property_links () =
+  List.iter
+    (fun format ->
+      let config = { default_config with format; parse_outline_only = false } in
+      List.iter
+        (fun url ->
+          match Property.property_references config url with
+          | [ Inline.Link _ ] -> ()
+          | _ -> Alcotest.failf "Expected a property link for %s" url)
+        [ "https://example.org"; "<https://example.org>" ])
+    [ Conf.Markdown; Conf.Org ]
+
+let () =
+  Alcotest.run "mldoc"
+    (( "properties"
+     , [ Alcotest.test_case "URL references" `Quick property_links ] )
+    :: List.concat [ inline; block ])
