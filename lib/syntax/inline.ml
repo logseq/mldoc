@@ -54,8 +54,8 @@ and link =
 
 (** {2 Cookies} *)
 
-(** Cookies are a way to indicate the progress of a task.
-    They can be of two form : percentage or absolute value *)
+(** Cookies are a way to indicate the progress of a task. They can be of two
+    form : percentage or absolute value *)
 and stats_cookie =
   | Percent of int
   | Absolute of int * int  (** current, total *)
@@ -173,10 +173,10 @@ let markdown_escape_backticks = string "``" *> end_string "``" (fun s -> Code s)
 let code_aux_p c =
   between c
   >>= (fun s ->
-        if String.length s > 0 then
-          return (Code s)
-        else
-          fail "Empty code")
+  if String.length s > 0 then
+    return (Code s)
+  else
+    fail "Empty code")
   <?> "Inline code"
 
 let org_code = code_aux_p "~"
@@ -249,8 +249,8 @@ let plain ?state config =
   in
   take_while1 (fun c -> non_eol c && not (in_plain_delims config c))
   >>| (fun s ->
-        set_last_char s;
-        Plain s)
+  set_last_char s;
+  Plain s)
   <|> ( ws >>| fun s ->
         set_last_char s;
         Plain s )
@@ -267,25 +267,67 @@ let plain ?state config =
           fail "plain" )
 
 let concat_plains_without_pos (l : t list) =
-  List.fold_left
-    (fun r e ->
-      match (r, e) with
-      | Plain h :: t, Plain e -> Plain (h ^ e) :: t
-      | _ -> e :: r)
-    [] l
-  |> List.rev
+  let flush acc parts_rev =
+    match parts_rev with
+    | [] -> acc
+    | [ part ] -> Plain part :: acc
+    | _ ->
+      let parts = List.rev parts_rev in
+      let length =
+        List.fold_left (fun n part -> n + String.length part) 0 parts
+      in
+      let buffer = Buffer.create length in
+      List.iter (Buffer.add_string buffer) parts;
+      Plain (Buffer.contents buffer) :: acc
+  in
+  let rec loop acc parts_rev rest =
+    match rest with
+    | Plain part :: tail -> loop acc (part :: parts_rev) tail
+    | item :: tail ->
+      let acc = flush acc parts_rev in
+      loop (item :: acc) [] tail
+    | [] -> flush acc parts_rev
+  in
+  loop [] [] l |> List.rev
 
 let concat_plains (l : t_with_pos list) =
-  List.fold_left
-    (fun r (e, pos) ->
-      match (r, e, pos) with
-      | (Plain h, None) :: t, Plain e, _ -> (Plain (h ^ e), None) :: t
-      | (Plain h, _) :: t, Plain e, None -> (Plain (h ^ e), None) :: t
-      | (Plain h, Some { start_pos; _ }) :: t, Plain e, Some { end_pos; _ } ->
-        (Plain (h ^ e), Some { start_pos; end_pos }) :: t
-      | _ -> (e, pos) :: r)
-    [] l
-  |> List.rev
+  let flush acc parts_rev =
+    match parts_rev with
+    | [] -> acc
+    | [ item ] -> item :: acc
+    | _ ->
+      let parts = List.rev parts_rev in
+      let plain_part = function
+        | Plain part, _ -> part
+        | _ -> invalid_arg "concat_plains internal non-plain item"
+      in
+      let length =
+        List.fold_left
+          (fun n item -> n + String.length (plain_part item))
+          0 parts
+      in
+      let buffer = Buffer.create length in
+      List.iter (fun item -> Buffer.add_string buffer (plain_part item)) parts;
+      let first_pos = snd (List.hd parts) in
+      let last_pos = snd (List.hd (List.rev parts)) in
+      let pos =
+        match (first_pos, last_pos) with
+        | Some { start_pos; _ }, Some { end_pos; _ }
+          when List.for_all (fun (_, pos) -> Option.is_some pos) parts ->
+          Some { start_pos; end_pos }
+        | _ -> None
+      in
+      (Plain (Buffer.contents buffer), pos) :: acc
+  in
+  let rec loop acc parts_rev rest =
+    match rest with
+    | ((Plain _, _) as item) :: tail -> loop acc (item :: parts_rev) tail
+    | item :: tail ->
+      let acc = flush acc parts_rev in
+      loop (item :: acc) [] tail
+    | [] -> flush acc parts_rev
+  in
+  loop [] [] l |> List.rev
 
 let underline_emphasis_delims =
   [ '!'
@@ -390,13 +432,12 @@ let md_em_parser ?(nested = false) ?(include_md_code = true) pattern typ =
   is_left_flanking_delimiter_run pattern
   *> (between_string pattern pattern
      @@ fix (fun m ->
-            List.cons <$> non_whitespace_choices <*> m
-            <|> ((fun ws nws l -> ws :: nws :: l)
-                <$> whitespace_choice <*> non_whitespace_choices <*> m)
-            <|> (List.cons <$> non_whitespace_choices <*> return [])
-            <|> ((fun ws nws l -> ws :: nws :: l)
-                <$> whitespace_choice <*> non_whitespace_choices <*> return []))
-     )
+         List.cons <$> non_whitespace_choices <*> m
+         <|> ((fun ws nws l -> ws :: nws :: l)
+             <$> whitespace_choice <*> non_whitespace_choices <*> m)
+         <|> (List.cons <$> non_whitespace_choices <*> return [])
+         <|> ((fun ws nws l -> ws :: nws :: l)
+             <$> whitespace_choice <*> non_whitespace_choices <*> return [])))
   >>| fun l ->
   if nested then
     Emphasis (`Italic, [ Emphasis (`Bold, concat_plains_without_pos l) ])
@@ -422,11 +463,11 @@ let underline_emphasis_delims_backward state =
   let open Option in
   state
   >>= (fun st ->
-        st.last_plain_char >>= fun c ->
-        if List.mem c underline_emphasis_delims then
-          return true
-        else
-          return false)
+  st.last_plain_char >>= fun c ->
+  if List.mem c underline_emphasis_delims then
+    return true
+  else
+    return false)
   |> default true
 
 let org_italic_emphasis_delims_backward = underline_emphasis_delims_backward
@@ -634,10 +675,10 @@ let link_inline =
       take_while1_until_strings url_cjk_end_punct before_path_normal
       <|> ( take_while1 (fun c -> List.mem c url_ascii_end_punct) >>= fun ps ->
             peek_string_one_of url_cjk_end_punct *> fail "url trail"
-            <|> (peek_char >>= function
-                 | None -> fail "url trail"
-                 | Some c when before_path_delim c -> fail "url trail"
-                 | Some _ -> return ps) )
+            <|> ( peek_char >>= function
+                  | None -> fail "url trail"
+                  | Some c when before_path_delim c -> fail "url trail"
+                  | Some _ -> return ps ) )
     in
     fix (fun m ->
         List.cons <$> atom <*> m <|> (List.cons <$> atom <*> return []))
@@ -855,7 +896,7 @@ let link_url_part_inner =
     <|> both (return `Other_link1)
           (char '<'
            *> take_while1_include_backslash [ '<'; '>' ] (fun c ->
-                  not (List.mem c [ '<'; '>' ]))
+               not (List.mem c [ '<'; '>' ]))
           <* char '>')
     <|> both (return `Other_link2)
           (take_while1 (fun c -> non_space_eol c && c <> '['))
@@ -969,14 +1010,14 @@ let markdown_link config =
 let markdown_link_or_page_ref config =
   page_ref
   >>| (fun s ->
-        let inner_s = String.sub s 2 (String.length s - 4) in
-        Link
-          { url = Page_ref inner_s
-          ; label = [ Plain "" ]
-          ; title = None
-          ; full_text = s
-          ; metadata = ""
-          })
+  let inner_s = String.sub s 2 (String.length s - 4) in
+  Link
+    { url = Page_ref inner_s
+    ; label = [ Plain "" ]
+    ; title = None
+    ; full_text = s
+    ; metadata = ""
+    })
   <|> markdown_link config
 
 let link config =
@@ -1502,8 +1543,8 @@ let parse_angstrom config =
   <?> "inline"
 
 (** Pure-OCaml MD fast path: plain + #tag + [[page]] + ((block)) + Break_Line.
-    No Parseff/effects — faster than Angstrom on Logseq-style titles.
-    Returns None when emphasis, markdown links, urls, nested refs, etc. appear. *)
+    No Parseff/effects — faster than Angstrom on Logseq-style titles. Returns
+    None when emphasis, markdown links, urls, nested refs, etc. appear. *)
 let try_fast_md_inline s =
   let n = String.length s in
   if n = 0 then
@@ -1712,9 +1753,9 @@ let try_fast_md_inline s =
           Some (concat_plains (List.map (fun t -> (t, None)) (List.rev !acc)))
       )
 
-(** String-level equivalent of [parse]: try the pure-OCaml Markdown fast
-    path first and fall back to the Angstrom parser. Avoids copying [s]
-    through Angstrom's take_while when the fast path applies. *)
+(** String-level equivalent of [parse]: try the pure-OCaml Markdown fast path
+    first and fall back to the Angstrom parser. Avoids copying [s] through
+    Angstrom's take_while when the fast path applies. *)
 let parse_opt config s =
   if Conf.is_markdown config && not config.inline_type_with_pos then
     match try_fast_md_inline s with
