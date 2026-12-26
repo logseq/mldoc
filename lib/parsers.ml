@@ -62,7 +62,10 @@ let chainl1 e op =
   e >>= fun init -> go init
 
 let ascii_lowercase_char c =
-  if c >= 'A' && c <= 'Z' then Char.chr (Char.code c + 32) else c
+  if c >= 'A' && c <= 'Z' then
+    Char.chr (Char.code c + 32)
+  else
+    c
 
 (* Keep only the terminator-sized rolling suffix while scanning. Short
    terminators fit in one immediate integer scan state; longer terminators
@@ -71,16 +74,27 @@ let ascii_lowercase_char c =
 let end_string_scanned require_one s ci =
   let open String in
   let n = length s in
-  let take = if require_one then take_while1 else take_while in
-  if n <= 7 && n * 8 + 3 < Sys.int_size then begin
+  let take =
+    if require_one then
+      take_while1
+    else
+      take_while
+  in
+  if n <= 7 && (n * 8) + 3 < Sys.int_size then begin
     let data_bits = n * 8 in
     let mask = (1 lsl data_bits) - 1 in
     let terminator =
       let rec loop i acc =
-        if i = n then acc
+        if i = n then
+          acc
         else
           let c = s.[i] in
-          let c = if ci then ascii_lowercase_char c else c in
+          let c =
+            if ci then
+              ascii_lowercase_char c
+            else
+              c
+          in
           loop (i + 1) ((acc lsl 8) lor Char.code c)
       in
       loop 0 0
@@ -88,46 +102,66 @@ let end_string_scanned require_one s ci =
     let step state c =
       let count = state lsr data_bits in
       let window = state land mask in
-      let c = if ci then ascii_lowercase_char c else c in
-      let window = ((window lsl 8) land mask) lor Char.code c in
-      let count = if count < n then count + 1 else count in
+      let c =
+        if ci then
+          ascii_lowercase_char c
+        else
+          c
+      in
+      let window = (window lsl 8) land mask lor Char.code c in
+      let count =
+        if count < n then
+          count + 1
+        else
+          count
+      in
       let state = (count lsl data_bits) lor window in
-      if count = n && window = terminator then None else Some state
+      if count = n && window = terminator then
+        None
+      else
+        Some state
     in
-    let scanned = if require_one then scan1 0 step else scan 0 step in
+    let scanned =
+      if require_one then
+        scan1 0 step
+      else
+        scan 0 step
+    in
     scanned >>| fst
   end else begin
     let prev = ref None in
     let string_equal x y =
-      if ci then lowercase_ascii x = lowercase_ascii y else x = y
+      if ci then
+        lowercase_ascii x = lowercase_ascii y
+      else
+        x = y
     in
     take (fun c ->
-      let p =
-        match !prev with
-        | None -> make 1 c
-        | Some s' ->
-          let s' = s' ^ make 1 c in
-          if length s' > n then sub s' 1 n else s'
-      in
-      prev := Some p;
-      not (string_equal p s))
+        let p =
+          match !prev with
+          | None -> make 1 c
+          | Some s' ->
+            let s' = s' ^ make 1 c in
+            if length s' > n then
+              sub s' 1 n
+            else
+              s'
+        in
+        prev := Some p;
+        not (string_equal p s))
   end
 
 let end_string s ?(ci = false) f =
   let open String in
   let last_s = sub s (length s - 1) 1 in
-  end_string_scanned true s ci
-  <* string last_s
-  >>= fun s' ->
+  end_string_scanned true s ci <* string last_s >>= fun s' ->
   let s' = sub s' 0 (length s' - length s + 1) in
   return @@ f s'
 
 let end_string_2 s ?(ci = false) f =
   let open String in
   let last_s = sub s (length s - 1) 1 in
-  end_string_scanned false s ci
-  <* string last_s
-  >>= fun s' ->
+  end_string_scanned false s ci <* string last_s >>= fun s' ->
   let s' = sub s' 0 (length s' - length s + 1) in
   f s'
 
@@ -303,18 +337,18 @@ let string_contains_balanced_brackets ?(escape_chars = [])
       (* escape + multi-byte stoppers: check stopper before each char *)
       fix (fun m ->
           peek_string_one_of excluded_ending_strings *> return ""
-          <|> (peek_char >>= function
-               | Some '\\' ->
-                 any_char *> peek_char >>= fun c_opt ->
-                 (match c_opt with
-                 | Some c when List.mem c escape_chars -> any_char_string
-                 | Some c when body_pred c -> any_char_string
-                 | Some _ -> return "\\"
-                 | None -> return "\\")
-                 >>= fun s -> lift (fun r -> s ^ r) m
-               | Some c when body_pred c ->
-                 any_char *> lift (fun r -> String.make 1 c ^ r) m
-               | _ -> return "")
+          <|> ( peek_char >>= function
+                | Some '\\' ->
+                  any_char *> peek_char >>= fun c_opt ->
+                  (match c_opt with
+                    | Some c when List.mem c escape_chars -> any_char_string
+                    | Some c when body_pred c -> any_char_string
+                    | Some _ -> return "\\"
+                    | None -> return "\\")
+                  >>= fun s -> lift (fun r -> s ^ r) m
+                | Some c when body_pred c ->
+                  any_char *> lift (fun r -> String.make 1 c ^ r) m
+                | _ -> return "" )
           <|> return "")
       >>= fun s ->
       if s = "" then
@@ -334,9 +368,9 @@ let string_contains_balanced_brackets ?(escape_chars = [])
                   <$> any_char_string <*> m
                   <*> (char (List.assoc c bracket_pair)
                       >>= (fun c ->
-                            (fun right l -> List.cons right (List.flatten l))
-                            <$> return (String.make 1 c)
-                            <*> m)
+                      (fun right l -> List.cons right (List.flatten l))
+                      <$> return (String.make 1 c)
+                      <*> m)
                       <|> return [])
                 | Some c when List.mem c excluded_ending_chars ->
                   available >>= fun len ->
